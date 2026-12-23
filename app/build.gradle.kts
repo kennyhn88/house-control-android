@@ -47,6 +47,12 @@ val signing = Properties().apply {
     System.getenv("HOUSE_SIGNING_KEY_PASSWORD")?.let { put("keyPassword", it) }
 }
 
+// Fixed debug keystore, decoded from the committed base64 text (see signingConfigs below).
+val fixedDebugKeystore = rootProject.file(".signing/debug.keystore")
+fixedDebugKeystore.parentFile.mkdirs()
+fixedDebugKeystore.writeBytes(java.util.Base64.getMimeDecoder()
+    .decode(file("debug.keystore.b64").readText()))
+
 android {
     namespace = "dev.housecontrol.android"
     compileSdk = 36
@@ -84,11 +90,7 @@ android {
         // base64 text (debug.keystore.b64) because this repo is public and this is
         // ONLY a debug key (password "android") — never use it for release builds.
         create("fixedDebug") {
-            val decoded = layout.buildDirectory.file("debug.keystore").get().asFile
-            decoded.parentFile.mkdirs()
-            decoded.writeBytes(java.util.Base64.getMimeDecoder()
-                .decode(file("debug.keystore.b64").readText()))
-            storeFile = decoded
+            storeFile = fixedDebugKeystore
             storeType = "PKCS12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
