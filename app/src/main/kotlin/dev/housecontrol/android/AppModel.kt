@@ -379,6 +379,13 @@ class AppModel(private val context: Context) {
         fileRequest = FileRequest.Import
     }
 
+    /** Settings → Export file: saves the user's own plan (floor plan and device links, no credentials) as JSON. */
+    fun requestExport() {
+        val plan = plans.customPlan() ?: return
+        editorPending = null
+        fileRequest = FileRequest.Export(PlanStore.encode(plan), plan.optString("name", "Home"))
+    }
+
     /** The file picked for the editor's "Import…" (null: cancelled), or a plan picked in Settings. */
     fun fileImported(data: ByteArray?) {
         fileRequest = null

@@ -100,9 +100,10 @@ private fun HomeSection(model: AppModel, open: (Route) -> Unit) {
                 if (model.linkedDevices == 0) "Link the plan to your real devices" else "${model.linkedDevices} linked to real devices",
                 Palette.green) { open(Route.Devices) }
         }
+        SecondaryButton("New home", icon = R.drawable.lucide_plus) { model.showNewHome = true }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("New home", Modifier.weight(1f), R.drawable.lucide_plus) { model.showNewHome = true }
             SecondaryButton("Import file", Modifier.weight(1f), R.drawable.lucide_download) { model.requestImport() }
+            SecondaryButton("Export file", Modifier.weight(1f), R.drawable.lucide_upload, enabled = model.hasCustomPlan) { model.requestExport() }
         }
         if (!model.hasCustomPlan) {
             Footnote("Make your own home here, or pair with House Control on a Mac or PC and the one drawn there arrives by itself.")

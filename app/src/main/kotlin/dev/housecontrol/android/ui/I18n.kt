@@ -236,6 +236,7 @@ private val dictionary: Map<String, String> = mapOf(
     "Rooms, lamps, air conditioners, furniture" to "房间、灯、空调、家具",
     "Link the plan to your real devices" to "把户型图关联到你的真实设备",
     "Import file" to "导入文件",
+    "Export file" to "导出文件",
     "Make your own home here, or pair with House Control on a Mac or PC and the one drawn there arrives by itself." to
         "在这里创建你自己的家，或与 Mac 或 PC 上的 House Control 配对，那边绘制的家会自动同步过来。",
     "Earlier homes" to "以前的家",
