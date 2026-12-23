@@ -279,16 +279,26 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
       if (cfg.type === 'homepod') store.setDevice(cfg.id, { action: 'play_pause', playing: !s.playing, on: true });
       else store.setDevice(cfg.id, { action: s.on ? 'off' : 'on', on: !s.on });
     } }, icon(cfg.type === 'homepod' ? 'play' : 'power', 16, 2.2));
+    const bubble = h('div.bubble', icon(meta.icon, 19));
     const el = h('div.tile.device', { role: 'button', tabindex: 0, 'aria-label': cfg.name, onclick: () => openSheet({ kind: 'device', id: cfg.id }) },
-      h('div.bubble', icon(meta.icon, 19)),
+      bubble,
       h('div.tile-text', h('div.tile-name', cfg.name), sub),
       quick);
     el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openSheet({ kind: 'device', id: cfg.id }); });
     let shownPlaying = null;
+    let shownPicture = undefined;
     return {
       el, cfg, kind: 'device',
       update() {
         const s = state.devices[cfg.id];
+        if (s.picture !== shownPicture) {
+          shownPicture = s.picture;
+          if (s.picture) {
+            const img = h('img.device-picture', { src: s.picture, alt: '' });
+            img.onerror = () => { shownPicture = null; bubble.replaceChildren(icon(meta.icon, 19)); };
+            bubble.replaceChildren(img);
+          } else bubble.replaceChildren(icon(meta.icon, 19));
+        }
         el.classList.toggle('on', Boolean(s.online && (s.on || s.playing)));
         el.style.setProperty('--c', meta.color);
         sub.textContent = deviceStatus(cfg, s);
@@ -571,7 +581,8 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     const readings = h('div.device-readings');
     const actions = h('div.device-actions');
     nodes.push(readings, actions);
-    const note = h('div.sheet-note', icon(meta.icon, 20), '');
+    const noteIcon = h('span.sheet-note-icon', icon(meta.icon, 20));
+    const note = h('div.sheet-note', noteIcon, '');
     nodes.push(note);
 
     const ROLE_LABEL = Object.fromEntries(meta.roles);
@@ -639,6 +650,12 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
           }, icon('power', 15), ROLE_LABEL[role].replace(' button', '')));
         }
 
+        if (d.picture && noteIcon.dataset.picture !== d.picture) {
+          noteIcon.dataset.picture = d.picture;
+          const img = h('img.device-picture.large', { src: d.picture, alt: '' });
+          img.onerror = () => noteIcon.replaceChildren(icon(meta.icon, 20));
+          noteIcon.replaceChildren(img);
+        }
         const linked = Boolean(cfg.link?.id);
         note.lastChild.textContent = linked
           ? `${meta.label} · linked to Home Assistant. Controls shown are the ones its entities support.`

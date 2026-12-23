@@ -140,6 +140,10 @@ class ServiceTests {
         assertEquals(2, mode.getJSONArray("modes").length())
         val off = HomeAssistantService.reading(json("""{"entity_id":"switch.washer","state":"off","attributes":{}}""")).appliance!!
         assertEquals(false, off.get("on"))
+        val cooker = HomeAssistantService.reading(json("""{"entity_id":"switch.rice_cooker","state":"on",
+            "attributes":{"entity_picture":"/local/xiaomi-rice-cooker.png","icon":"mdi:rice"}}""")).appliance!!
+        assertEquals("/local/xiaomi-rice-cooker.png", cooker.getString("picture"))
+        assertEquals("mdi:rice", cooker.getString("icon"))
     }
 
     @Test fun homeAssistantBuildsApplianceCalls() {

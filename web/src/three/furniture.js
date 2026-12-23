@@ -379,6 +379,43 @@ export function footprint(item) {
   }
 }
 
+// Top surface a small appliance can stand on: [width, depth, height, zOffset] in the
+// piece's own frame, or null when the piece has no usable top (sofa, bed, fridge…).
+function surfaceOf(item) {
+  const w = item.width;
+  switch (item.type) {
+    case 'coffeeTable': return [w || 1.1, 0.58, 0.40, 0];
+    case 'tv': return [w || 1.7, 0.4, 0.46, 0];
+    case 'sideboard': return [w || 1.6, 0.42, 0.76, 0];
+    case 'diningSet': return [w || 1.8, 0.95, 0.76, 0]; // the tabletop only, not the chairs
+    case 'island': return [w || 2, 0.86, 0.93, 0];
+    case 'kitchen': return [w || 3, 0.63, 0.90, 0.005];
+    case 'nightstand': return [0.46, 0.4, 0.50, 0];
+    case 'dresser': return [w || 1.3, 0.45, 0.84, 0];
+    case 'desk': return [w || 1.4, 0.65, 0.76, 0];
+    case 'vanity': return [w || 1, 0.5, 0.86, 0];
+    default: return null;
+  }
+}
+
+/** Height of the furniture top under plan point (x, z), 0 when it stands on the floor. */
+export function supportHeightAt(items, level, x, z) {
+  let best = 0;
+  for (const item of items || []) {
+    if (!Array.isArray(item.pos) || (level && item.level && item.level !== level)) continue;
+    const surface = surfaceOf(item);
+    if (!surface) continue;
+    const [w, d, h, zo] = surface;
+    const dx = x - item.pos[0];
+    const dz = z - item.pos[1];
+    const a = ((item.rot || 0) * Math.PI) / 180;
+    const lx = dx * Math.cos(a) - dz * Math.sin(a);
+    const lz = dx * Math.sin(a) + dz * Math.cos(a);
+    if (Math.abs(lx) <= w / 2 && Math.abs(lz - zo) <= d / 2) best = Math.max(best, (item.y || 0) + h);
+  }
+  return best;
+}
+
 export function buildFurniture(items) {
   const root = new THREE.Group();
   for (const item of items) {

@@ -110,7 +110,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
   }
   const devices = new Map();
   for (const cfg of config.devices || []) {
-    const unit = new DeviceUnit(cfg);
+    const unit = new DeviceUnit(cfg, config.furniture);
     devices.set(cfg.id, unit);
     floors.get(cfg.level).group.add(unit.group);
   }

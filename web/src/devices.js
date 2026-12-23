@@ -35,7 +35,7 @@ export function defaultDevice(cfg) {
   return {
     on: false, online: true, state: 'off', status: null, remaining: null, remainingUnit: null,
     mode: null, modes: [], title: null, artist: null, volume: null, playing: false,
-    domain: null, values: {},
+    domain: null, values: {}, picture: null, icon: null,
   };
 }
 

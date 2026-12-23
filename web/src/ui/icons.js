@@ -31,7 +31,21 @@ const ICONS = {
   play: Play, pause: Pause, volume: Volume2, nextTrack: SkipForward, prevTrack: SkipBack,
 };
 
+// Xiaomi-style rice cooker: squat rounded body, domed lid, front display.
+function riceCookerIcon(size, stroke) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('width', size); el.setAttribute('height', size);
+  el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'currentColor');
+  el.setAttribute('stroke-width', stroke); el.setAttribute('stroke-linecap', 'round');
+  el.classList.add('icon');
+  el.innerHTML = '<path d="M5 10.5a7 3.2 0 0 1 14 0"/><path d="M4.5 10.5h15l-1.1 7.2a2.4 2.4 0 0 1-2.4 2H8a2.4 2.4 0 0 1-2.4-2Z"/>'
+    + '<rect x="9.6" y="13.2" width="4.8" height="2.6" rx="0.8"/><path d="M10.2 7.6h3.6"/>';
+  return el;
+}
+
 export function icon(name, size = 18, stroke = 1.8) {
+  if (name === 'ricecooker') return riceCookerIcon(size, stroke);
   const el = createElement(ICONS[name] || ICONS.sparkles);
   el.setAttribute('width', size);
   el.setAttribute('height', size);

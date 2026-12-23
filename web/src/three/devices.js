@@ -4,13 +4,17 @@
 import * as THREE from 'three';
 import { box, cyl, mat, at, shadows } from './kit.js';
 import { DEVICE_TYPES } from '../devices.js';
+import { supportHeightAt } from './furniture.js';
 
 export class DeviceUnit {
-  constructor(cfg) {
+  constructor(cfg, furniture = []) {
     this.cfg = cfg;
     this.id = cfg.id;
     this.group = new THREE.Group();
-    this.group.position.set(cfg.pos[0], 0, cfg.pos[1]);
+    // Small appliances stand on whatever furniture top is under them (table, counter,
+    // sideboard…), the washer on the floor. Models are built from y = 0 at their base.
+    const supportY = cfg.type === 'washer' ? 0 : supportHeightAt(furniture, cfg.level, cfg.pos[0], cfg.pos[1]);
+    this.group.position.set(cfg.pos[0], supportY, cfg.pos[1]);
     this.group.rotation.y = THREE.MathUtils.degToRad(cfg.rot || 0);
     this.led = new THREE.MeshStandardMaterial({ color: '#20242c', emissive: '#000000', roughness: 0.4 });
     this.drum = null;
@@ -25,7 +29,7 @@ export class DeviceUnit {
     this.group.add(body);
 
     const [w, d] = DEVICE_TYPES[cfg.type].size;
-    const h = { washer: 0.9, homepod: 0.35, router: 0.45, ricecooker: 0.45, nas: 0.4 }[cfg.type] || 0.5;
+    const h = { washer: 0.9, homepod: 0.22, router: 0.28, ricecooker: 0.26, nas: 0.36 }[cfg.type] || 0.5;
     this.hit = new THREE.Mesh(
       new THREE.BoxGeometry(Math.max(w, 0.45), h, Math.max(d, 0.45)),
       new THREE.MeshBasicMaterial({ visible: false }),
@@ -68,33 +72,36 @@ export class DeviceUnit {
       }
       case 'homepod': {
         const fabric = mat('#3a3f47', { rough: 0.95 });
-        body.add(at(cyl(0.085, 0.095, 0.17, fabric, 36), 0, 0.28, 0)); // on a side table's height
+        body.add(at(cyl(0.085, 0.095, 0.17, fabric, 36), 0, 0, 0));
         const top = cyl(0.07, 0.085, 0.02, mat('#15181d', { rough: 0.3 }), 36);
-        body.add(at(top, 0, 0.45, 0));
+        body.add(at(top, 0, 0.17, 0));
         this.glow = new THREE.Mesh(new THREE.CircleGeometry(0.045, 32), this.led);
         this.glow.rotation.x = -Math.PI / 2;
-        this.glow.position.set(0, 0.472, 0);
+        this.glow.position.set(0, 0.192, 0);
         body.add(this.glow);
         break;
       }
       case 'router': {
-        body.add(at(box(0.32, 0.045, 0.22, dark, { r: 0.015 }), 0, 0.3, 0));
-        for (const x of [-0.13, -0.045, 0.045, 0.13]) {
+        body.add(at(box(0.28, 0.04, 0.19, dark, { r: 0.015 }), 0, 0, 0));
+        for (const x of [-0.11, -0.04, 0.04, 0.11]) {
           const antenna = cyl(0.006, 0.008, 0.19, dark, 10);
-          antenna.position.set(x, 0.345, -0.09);
+          antenna.position.set(x, 0.04, -0.08);
           antenna.rotation.x = -0.18;
           body.add(antenna);
         }
-        for (let i = 0; i < 4; i++) body.add(led(-0.09 + i * 0.06, 0.325, 0.112, 0.03));
+        for (let i = 0; i < 4; i++) body.add(led(-0.075 + i * 0.05, 0.022, 0.097, 0.026));
         break;
       }
       case 'ricecooker': {
-        body.add(at(cyl(0.15, 0.17, 0.24, white, 36), 0, 0.55, 0)); // on the counter
-        const lid = new THREE.Mesh(new THREE.SphereGeometry(0.15, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-          mat('#dfe3e8', { rough: 0.3 }));
-        lid.scale.y = 0.55;
-        lid.position.y = 0.79;
-        body.add(lid, at(box(0.09, 0.03, 0.02, grey, { r: 0.008 }), 0, 0.86, 0.1), led(0, 0.66, 0.165, 0.07));
+        // Xiaomi-style cooker: squat white rounded body (~26 cm across, ~22 cm tall).
+        body.add(at(cyl(0.115, 0.125, 0.15, white, 36), 0, 0, 0));
+        const lid = new THREE.Mesh(new THREE.SphereGeometry(0.115, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+          mat('#f4f5f7', { rough: 0.3 }));
+        lid.scale.y = 0.5;
+        lid.position.y = 0.15;
+        const display = at(box(0.07, 0.035, 0.012, mat('#1c2027', { rough: 0.25 }), { r: 0.006 }), 0, 0.085, 0.117);
+        body.add(lid, display, led(0, 0.098, 0.125, 0.04),
+          at(box(0.06, 0.018, 0.03, grey, { r: 0.006 }), 0, 0.205, 0));
         break;
       }
       case 'nas': {

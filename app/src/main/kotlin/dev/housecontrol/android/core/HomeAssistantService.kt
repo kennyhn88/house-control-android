@@ -148,7 +148,11 @@ class HomeAssistantService(
                 fanNames[id] = FanNames.table(attributes.optJSONArray("fan_modes").strings())
                 modeNames[id] = modeTable(attributes.optJSONArray("hvac_modes").strings())
             }
-            out[id] = reading(state)
+            val r = reading(state)
+            r.appliance?.optString("picture")?.takeIf { it.startsWith("/") }?.let { pic ->
+                config?.url?.let { r.appliance?.put("picture", it + pic) }
+            }
+            out[id] = r
         }
         return out
     }
@@ -323,6 +327,9 @@ class HomeAssistantService(
                 },
             )
             attributes.string("friendly_name")?.let { out.put("name", it) }
+            // Xiaomi Home (and HA customise) may expose a product picture / mdi icon.
+            attributes.string("entity_picture")?.let { out.put("picture", it) }
+            attributes.string("icon")?.let { out.put("icon", it) }
             attributes.string("unit_of_measurement")?.let { out.put("unit", it) }
             value.toDoubleOrNull()?.let { out.put("value", it) }
             if (domain == "media_player") {

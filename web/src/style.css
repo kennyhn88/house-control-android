@@ -932,3 +932,7 @@ html.ios #app { padding: 0 var(--safe-right-preview, 0px) 0 var(--safe-left-prev
 .device-reading b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .device-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 .device-actions:empty, .device-readings:empty { display: none; }
+
+.device-picture { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; }
+.device-picture.large { width: 44px; height: 44px; }
+.sheet-note-icon { display: inline-grid; place-items: center; flex: none; }
