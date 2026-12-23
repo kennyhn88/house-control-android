@@ -91,7 +91,6 @@ android {
         // ONLY a debug key (password "android") — never use it for release builds.
         create("fixedDebug") {
             storeFile = fixedDebugKeystore
-            storeType = "PKCS12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
