@@ -94,7 +94,7 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
     val current = picking
     if (current != null) {
         BackHandler { picking = null }
-        val kind = if (current.sensor) "sensor" else if (current.item.kind == DeviceKind.AC) "ac" else "light"
+        val kind = if (current.sensor) "sensor" else current.item.kind.raw
         DevicePicker(
             title = if (current.sensor) "${current.item.name} · room temperature" else current.item.name,
             kind = kind,
@@ -201,7 +201,7 @@ private fun DevicePicker(
                 if (kind == "sensor") "The AC's own reading, or a simulated one" else "Shown in the 3D view, controls nothing",
                 Palette.faint, onClick = { choose(null) }) { Check(current == null) }
         }
-        val candidates = devices.filter { it.kind == kind }
+        val candidates = devices.filter { it.kind == kind || (kind == "appliance" && it.kind == "light") }
         if (candidates.isEmpty()) Footnote(if (kind == "sensor") "No temperature sensors on the connected platforms." else "No ${if (kind == "ac") "air conditioners" else "lights or plugs"} on the connected platforms.")
         for ((service, list) in candidates.groupBy { it.service }) {
             Section(serviceTitle(service)) {
@@ -227,7 +227,7 @@ private fun AddDevicesScreen(
     var chosen by remember { mutableStateOf(setOf<String>()) }
     var room by remember { mutableStateOf(rooms.firstOrNull()?.id ?: NEW_ROOM) }
     var roomName by remember { mutableStateOf("") }
-    val candidates = devices.filter { it.kind != "sensor" && it.ref !in used }
+    val candidates = devices.filter { it.kind != "sensor" && it.kind != "appliance" && it.ref !in used }
     Screen("Add devices", onBack = close) {
         Section("Room") {
             Card {

@@ -17,8 +17,10 @@ import java.util.concurrent.TimeUnit
 /**
  * A Home Assistant server on the local network (or anywhere it is reachable), through its
  * REST API with a long-lived access token. Lights and switches become lamps, `climate`
- * entities become air conditioners and temperature sensors can stand in for an AC's room
- * reading. A WebSocket subscription tells the hub the moment something changes.
+ * entities become air conditioners, temperature sensors can stand in for an AC's room
+ * reading, and media players / buttons / selects / numbers / other sensors become generic
+ * appliances (washer, HomePod, router, rice cooker, NAS). A WebSocket subscription tells
+ * the hub the moment something changes.
  *
  * Everything that changes the service's own state runs on `scope` (the main thread).
  */
@@ -196,9 +198,18 @@ class HomeAssistantService(
                     detail = "climate · " + attributes.optJSONArray("hvac_modes").strings().joinToString(", ")
                 }
                 "sensor" -> {
-                    if (!isTemperature(attributes)) return null
-                    ServiceDevice(id, name, DeviceKind.SENSOR, detail = "temperature sensor")
+                    if (isTemperature(attributes)) ServiceDevice(id, name, DeviceKind.SENSOR, detail = "temperature sensor")
+                    else ServiceDevice(id, name, DeviceKind.APPLIANCE,
+                        detail = "sensor" + (attributes.string("unit_of_measurement")?.let { " · $it" } ?: ""))
                 }
+                "media_player" -> ServiceDevice(id, name, DeviceKind.APPLIANCE, detail = "media player")
+                "binary_sensor" -> ServiceDevice(id, name, DeviceKind.APPLIANCE,
+                    detail = "binary sensor" + (attributes.string("device_class")?.let { " · $it" } ?: ""))
+                "button" -> ServiceDevice(id, name, DeviceKind.APPLIANCE, detail = "button")
+                "select" -> ServiceDevice(id, name, DeviceKind.APPLIANCE,
+                    detail = "select · " + attributes.optJSONArray("options").strings().joinToString(", "))
+                "number" -> ServiceDevice(id, name, DeviceKind.APPLIANCE,
+                    detail = "number" + (attributes.string("unit_of_measurement")?.let { " · $it" } ?: ""))
                 else -> return null
             }
             device.online = state.optString("state") !in listOf("unavailable", "unknown")
@@ -235,6 +246,7 @@ class HomeAssistantService(
             val reading = DeviceReading(online = value !in listOf("unavailable", "unknown"))
             if (!reading.online) return reading
 
+            reading.appliance = applianceState(id, value, attributes)
             if (id.startsWith("light.") || id.startsWith("switch.")) {
                 val light = jsonOf("on" to (value == "on"))
                 if (value == "on") attributes.double("brightness")?.let { light.put("brightness", (it / 255).coerceIn(0.05, 1.0)) }
@@ -291,10 +303,69 @@ class HomeAssistantService(
             return reading
         }
 
+        /**
+         * One entity in the panel's generic appliance vocabulary. Whatever the domain, the
+         * panel gets `state`/`on`/`online`; media players add title/artist/volume, selects
+         * their options, sensors their unit. Missing attributes are simply left out, so the
+         * panel shows only the controls the entity actually supports.
+         */
+        fun applianceState(id: String, value: String, attributes: JSONObject): JSONObject {
+            val domain = id.substringBefore(".")
+            val out = jsonOf(
+                "domain" to domain,
+                "state" to value,
+                "online" to (value !in listOf("unavailable", "unknown")),
+                "on" to when (domain) {
+                    "media_player" -> value in listOf("playing", "paused", "on", "idle", "buffering")
+                    "button" -> false
+                    "sensor", "number" -> (value.toDoubleOrNull() ?: 0.0) != 0.0
+                    else -> value !in listOf("off", "unavailable", "unknown", "idle", "standby")
+                },
+            )
+            attributes.string("friendly_name")?.let { out.put("name", it) }
+            attributes.string("unit_of_measurement")?.let { out.put("unit", it) }
+            value.toDoubleOrNull()?.let { out.put("value", it) }
+            if (domain == "media_player") {
+                out.put("playing", value == "playing")
+                attributes.string("media_title")?.let { out.put("title", it) }
+                attributes.string("media_artist")?.let { out.put("artist", it) }
+                attributes.string("media_album_name")?.let { out.put("album", it) }
+                attributes.double("volume_level")?.let { out.put("volume", it.coerceIn(0.0, 1.0)) }
+                attributes.bool("is_volume_muted")?.let { out.put("muted", it) }
+            }
+            if (domain == "select") {
+                out.put("mode", value)
+                out.put("modes", attributes.optJSONArray("options").strings().toJson())
+            }
+            return out
+        }
+
         fun calls(id: String, patch: JSONObject, state: JSONObject, fans: Map<String, String>, modes: Map<String, String>): List<Call> {
             val domain = id.substringBefore(".")
             fun call(service: String, data: JSONObject = JSONObject()) =
                 Call(domain, service, jsonOf("entity_id" to id).mergeFrom(data))
+
+            // Generic appliance actions from the panel, whatever the underlying domain.
+            when (patch.string("action")) {
+                "on" -> return listOf(call("turn_on"))
+                "off" -> return listOf(call("turn_off"))
+                "toggle" -> return listOf(call("toggle"))
+                "press" -> return listOf(call("press"))
+                "play" -> return listOf(call("media_play"))
+                "pause" -> return listOf(call("media_pause"))
+                "play_pause" -> return listOf(call("media_play_pause"))
+                "next" -> return listOf(call("media_next_track"))
+                "previous" -> return listOf(call("media_previous_track"))
+                "volume" -> return patch.double("value")?.let {
+                    listOf(call("volume_set", jsonOf("volume_level" to it.coerceIn(0.0, 1.0))))
+                } ?: emptyList()
+                "select" -> return patch.string("value")?.let {
+                    listOf(call("select_option", jsonOf("option" to it)))
+                } ?: emptyList()
+                "number" -> return patch.double("value")?.let {
+                    listOf(call("set_value", jsonOf("value" to it)))
+                } ?: emptyList()
+            }
 
             if (domain == "switch") {
                 val on = patch.bool("on") ?: return emptyList()

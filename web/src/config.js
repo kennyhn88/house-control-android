@@ -2,6 +2,7 @@
 // know about the apartment comes from this one document, so swapping the file swaps the home.
 
 const LIGHT_TYPES = ['ceiling', 'pendant', 'spots', 'floor', 'table', 'strip'];
+const DEVICE_TYPES = ['washer', 'homepod', 'router', 'ricecooker', 'nas'];
 const WALLS = ['north', 'south', 'east', 'west'];
 
 export class ConfigError extends Error {}
@@ -132,6 +133,14 @@ export function normalize(raw) {
     return { ...a, name: a.name || a.id, y: a.y ?? 2.2, min: a.min ?? 16, max: a.max ?? 30, level: roomLevel.get(a.room) };
   });
 
+  const devices = (raw.devices || []).map((d) => {
+    unique(d.id, 'A device');
+    need(roomIds.has(d.room), `Device "${d.id}" refers to unknown room "${d.room}"`);
+    need(DEVICE_TYPES.includes(d.type), `Device "${d.id}" has unknown type "${d.type}" (use ${DEVICE_TYPES.join(', ')})`);
+    need(isPoint(d.pos), `Device "${d.id}" needs "pos": [x, z]`);
+    return { ...d, name: d.name || d.id, rot: d.rot || 0, extra: d.extra || {}, level: roomLevel.get(d.room) };
+  });
+
   const scenes = (raw.scenes || []).map((s) => {
     need(typeof s.id === 'string' && s.id, 'A scene is missing an "id"');
     return { id: s.id, name: s.name || s.id, icon: s.icon || 'sun', lights: s.lights || {}, acs: s.acs || {}, toggle: s.toggle === true };
@@ -169,6 +178,7 @@ export function normalize(raw) {
     furniture,
     lights,
     acs,
+    devices,
     scenes,
     bounds: all,
   };

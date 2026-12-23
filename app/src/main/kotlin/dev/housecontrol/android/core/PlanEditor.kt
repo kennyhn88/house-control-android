@@ -53,7 +53,7 @@ class PlanEditor(plan: JSONObject) {
         get() {
             val names = rooms.associate { it.id to it.title }
             val out = mutableListOf<Item>()
-            for ((kind, key) in listOf(DeviceKind.LIGHT to "lights", DeviceKind.AC to "acs")) {
+            for ((kind, key) in listOf(DeviceKind.LIGHT to "lights", DeviceKind.AC to "acs", DeviceKind.APPLIANCE to "devices")) {
                 for (device in plan.objects(key)) {
                     val id = device.string("id") ?: continue
                     val room = device.optString("room")
@@ -77,7 +77,7 @@ class PlanEditor(plan: JSONObject) {
     // MARK: - Linking
 
     private fun find(id: String): JSONObject? {
-        for (key in listOf("lights", "acs")) plan.objects(key).firstOrNull { it.optString("id") == id }?.let { return it }
+        for (key in listOf("lights", "acs", "devices")) plan.objects(key).firstOrNull { it.optString("id") == id }?.let { return it }
         return null
     }
 
@@ -133,7 +133,7 @@ class PlanEditor(plan: JSONObject) {
     // MARK: - Adding devices
 
     private val allIds: MutableSet<String>
-        get() = listOf("rooms", "lights", "acs", "scenes").flatMap { key -> plan.objects(key).mapNotNull { it.string("id") } }.toMutableSet()
+        get() = listOf("rooms", "lights", "acs", "devices", "scenes").flatMap { key -> plan.objects(key).mapNotNull { it.string("id") } }.toMutableSet()
 
     private fun uniqueId(base: String, taken: Set<String>): String {
         if (base !in taken) return base

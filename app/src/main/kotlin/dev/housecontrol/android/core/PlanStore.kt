@@ -64,7 +64,7 @@ class PlanStore(val directory: File) {
     fun earlierHomes(): List<Earlier> =
         (earlierDirectory.listFiles { f -> f.extension == "json" } ?: emptyArray()).mapNotNull { file ->
             val plan = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return@mapNotNull null
-            val devices = (plan.optJSONArray("lights")?.length() ?: 0) + (plan.optJSONArray("acs")?.length() ?: 0)
+            val devices = (plan.optJSONArray("lights")?.length() ?: 0) + (plan.optJSONArray("acs")?.length() ?: 0) + (plan.optJSONArray("devices")?.length() ?: 0)
             Earlier(file, file.lastModified(), plan.optString("name", "Home"), plan.optJSONArray("rooms")?.length() ?: 0, devices)
         }.sortedByDescending { it.date }
 

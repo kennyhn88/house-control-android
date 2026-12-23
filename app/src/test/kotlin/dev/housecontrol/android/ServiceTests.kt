@@ -46,8 +46,8 @@ class ServiceTests {
         assertEquals(DeviceKind.AC, ac.kind)
         assertEquals(10.0 to 32.0, ac.range)
         assertEquals(DeviceKind.SENSOR, HomeAssistantService.device(json("""{"entity_id":"sensor.outside","state":"15.6","attributes":{"unit_of_measurement":"°C"}}"""))?.kind)
-        assertNull(HomeAssistantService.device(json("""{"entity_id":"sensor.power","state":"3","attributes":{"unit_of_measurement":"W"}}""")))
-        assertNull(HomeAssistantService.device(json("""{"entity_id":"media_player.tv","state":"on","attributes":{}}""")))
+        assertEquals(DeviceKind.APPLIANCE, HomeAssistantService.device(json("""{"entity_id":"sensor.power","state":"3","attributes":{"unit_of_measurement":"W"}}"""))?.kind)
+        assertEquals(DeviceKind.APPLIANCE, HomeAssistantService.device(json("""{"entity_id":"media_player.tv","state":"on","attributes":{}}"""))?.kind)
     }
 
     @Test fun homeAssistantReadsLightState() {
@@ -112,6 +112,47 @@ class ServiceTests {
         val change = HomeAssistantService.calls("climate.x", json("""{"target":23.0,"fan":"high","eco":true}"""), json("""{"mode":"cool"}"""), fans, modes)
         assertEquals(setOf("set_temperature", "set_fan_mode", "set_preset_mode"), change.map { it.service }.toSet())
         assertEquals("off", HomeAssistantService.calls("climate.x", json("""{"on":false}"""), none, fans, modes).first().data.getString("hvac_mode"))
+    }
+
+    @Test fun homeAssistantListsApplianceEntities() {
+        for (id in listOf("media_player.homepod", "button.router_reboot", "select.washer_mode",
+            "number.rice_timer", "binary_sensor.nas_online", "sensor.nas_cpu")) {
+            assertEquals(id, DeviceKind.APPLIANCE,
+                HomeAssistantService.device(json("{\"entity_id\":\"$id\",\"state\":\"on\",\"attributes\":{}}"))?.kind)
+        }
+        assertNull(HomeAssistantService.device(json("""{"entity_id":"person.kenny","state":"home","attributes":{}}""")))
+    }
+
+    @Test fun homeAssistantReadsApplianceState() {
+        val pod = HomeAssistantService.reading(json("""{"entity_id":"media_player.homepod","state":"playing",
+            "attributes":{"media_title":"Song","media_artist":"Singer","volume_level":0.4}}""")).appliance!!
+        assertEquals(true, pod.get("on"))
+        assertEquals(true, pod.get("playing"))
+        assertEquals("Song", pod.getString("title"))
+        assertEquals(0.4, pod.getDouble("volume"), 0.0)
+        val cpu = HomeAssistantService.reading(json("""{"entity_id":"sensor.nas_cpu","state":"42.5",
+            "attributes":{"unit_of_measurement":"%"}}""")).appliance!!
+        assertEquals(42.5, cpu.getDouble("value"), 0.0)
+        assertEquals("%", cpu.getString("unit"))
+        val mode = HomeAssistantService.reading(json("""{"entity_id":"select.washer_mode","state":"cotton",
+            "attributes":{"options":["cotton","quick"]}}""")).appliance!!
+        assertEquals("cotton", mode.getString("mode"))
+        assertEquals(2, mode.getJSONArray("modes").length())
+        val off = HomeAssistantService.reading(json("""{"entity_id":"switch.washer","state":"off","attributes":{}}""")).appliance!!
+        assertEquals(false, off.get("on"))
+    }
+
+    @Test fun homeAssistantBuildsApplianceCalls() {
+        val none = JSONObject()
+        fun services(id: String, patch: String) =
+            HomeAssistantService.calls(id, json(patch), none, emptyMap(), emptyMap()).map { it.domain + "." + it.service }
+        assertEquals(listOf("media_player.media_play_pause"), services("media_player.homepod", "{\"action\":\"play_pause\"}"))
+        assertEquals(listOf("button.press"), services("button.router_reboot", "{\"action\":\"press\",\"role\":\"reboot\"}"))
+        assertEquals(listOf("switch.turn_on"), services("switch.washer", "{\"action\":\"on\"}"))
+        val volume = HomeAssistantService.calls("media_player.homepod", json("{\"action\":\"volume\",\"value\":0.25}"), none, emptyMap(), emptyMap()).first()
+        assertEquals(0.25, volume.data.getDouble("volume_level"), 0.0)
+        val select = HomeAssistantService.calls("select.washer_mode", json("{\"action\":\"select\",\"value\":\"quick\"}"), none, emptyMap(), emptyMap()).first()
+        assertEquals("quick", select.data.getString("option"))
     }
 
     @Test fun homeAssistantAddressIsNormalized() {

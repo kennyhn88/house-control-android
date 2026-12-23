@@ -7,6 +7,7 @@ import { lightColor } from '../three/lights.js';
 import { MODE_COLORS } from '../three/ac.js';
 import { AC_SWINGS } from '../store.js';
 import { haptic, isPhone } from '../bridge.js';
+import { DEVICE_TYPES, deviceStatus, stateLabel, remainingLabel, valueLabel } from '../devices.js';
 
 const MODE_LABEL = { cool: 'Cool', heat: 'Heat', dry: 'Dry', fan: 'Fan', auto: 'Auto' };
 const FAN_LABEL = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', turbo: 'Turbo' };
@@ -269,7 +270,38 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     };
   }
 
+  function deviceTile(cfg) {
+    const sub = h('div.tile-sub');
+    const meta = DEVICE_TYPES[cfg.type];
+    const quick = h('button.mini-power', { 'aria-label': `${cfg.name} power`, onclick: (e) => {
+      e.stopPropagation(); haptic('medium');
+      const s = state.devices[cfg.id];
+      if (cfg.type === 'homepod') store.setDevice(cfg.id, { action: 'play_pause', playing: !s.playing, on: true });
+      else store.setDevice(cfg.id, { action: s.on ? 'off' : 'on', on: !s.on });
+    } }, icon(cfg.type === 'homepod' ? 'play' : 'power', 16, 2.2));
+    const el = h('div.tile.device', { role: 'button', tabindex: 0, 'aria-label': cfg.name, onclick: () => openSheet({ kind: 'device', id: cfg.id }) },
+      h('div.bubble', icon(meta.icon, 19)),
+      h('div.tile-text', h('div.tile-name', cfg.name), sub),
+      quick);
+    el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openSheet({ kind: 'device', id: cfg.id }); });
+    let shownPlaying = null;
+    return {
+      el, cfg, kind: 'device',
+      update() {
+        const s = state.devices[cfg.id];
+        el.classList.toggle('on', Boolean(s.online && (s.on || s.playing)));
+        el.style.setProperty('--c', meta.color);
+        sub.textContent = deviceStatus(cfg, s);
+        if (cfg.type === 'homepod' && shownPlaying !== s.playing) {
+          quick.replaceChildren(icon(s.playing ? 'pause' : 'play', 16, 2.2));
+          shownPlaying = s.playing;
+        }
+      },
+    };
+  }
+
   for (const cfg of config.acs) tiles.set(cfg.id, acTile(cfg));
+  for (const cfg of config.devices || []) tiles.set(cfg.id, deviceTile(cfg));
   for (const cfg of config.lights) tiles.set(cfg.id, lightTile(cfg));
 
   function toggleLight(id) {
@@ -293,6 +325,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
         if (ui.room === 'all') nodes.push(h('div.group-label', room.name));
         devices.filter((t) => t.kind === 'ac').forEach(add);
         devices.filter((t) => t.kind === 'light').forEach(add);
+        devices.filter((t) => t.kind === 'device').forEach(add);
       }
       if (multiLevel && ui.room === 'all' && nodes.length > before) nodes.splice(before, 0, h('div.level-label', level.name));
     }
@@ -310,7 +343,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
 
   function openSheet(target) {
     ui.sheet = target;
-    sheetView = target.kind === 'ac' ? acSheet(target.id) : lightSheet(target.id);
+    sheetView = target.kind === 'ac' ? acSheet(target.id) : target.kind === 'device' ? deviceSheet(target.id) : lightSheet(target.id);
     sheet.replaceChildren(...sheetView.nodes);
     panel.classList.add('hidden');
     sheet.classList.remove('hidden');
@@ -318,7 +351,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     sheet.inert = false;
     card.classList.add('detail');
     hideTooltip();
-    onFocus(target.kind === 'ac' ? target : { kind: 'room', id: store.lightCfg.get(target.id).room });
+    onFocus(target.kind === 'light' ? { kind: 'room', id: store.lightCfg.get(target.id).room } : target);
     update();
   }
 
@@ -503,6 +536,118 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     };
   }
 
+  function deviceSheet(id) {
+    const cfg = store.deviceCfg.get(id);
+    const meta = DEVICE_TYPES[cfg.type];
+    const s = () => state.devices[id];
+    const set = (patch) => store.setDevice(id, patch);
+    const sub = h('div.sheet-sub');
+    const powerBtn = h('button.round.power', { 'aria-label': 'Power', onclick: () => {
+      haptic('medium');
+      if (cfg.type === 'homepod') set({ action: 'play_pause', playing: !s().playing, on: true });
+      else set({ action: s().on ? 'off' : 'on', on: !s().on });
+    } }, icon(cfg.type === 'homepod' ? 'play' : 'power', 21, 2.2));
+    const nodes = [sheetHead(cfg.name, sub, powerBtn)];
+
+    // Now playing (HomePod / media player)
+    const track = h('div.device-track');
+    const playBtn = h('button.round.device-play', { 'aria-label': 'Play or pause', onclick: () => { haptic('medium'); set({ action: 'play_pause', playing: !s().playing, on: true }); } }, icon('play', 22, 2.2));
+    if (cfg.type === 'homepod') {
+      nodes.push(track,
+        h('div.device-transport',
+          h('button.round', { 'aria-label': 'Previous track', onclick: () => { haptic('tick'); set({ action: 'previous' }); } }, icon('prevTrack', 18, 2.2)),
+          playBtn,
+          h('button.round', { 'aria-label': 'Next track', onclick: () => { haptic('tick'); set({ action: 'next' }); } }, icon('nextTrack', 18, 2.2))));
+    }
+    let volumeSlider = null;
+    const volumeRow = h('div.slider-row');
+    nodes.push(volumeRow);
+
+    // Mode picker (washer / rice cooker select entity, or the primary select)
+    const modeRow = h('div.device-actions');
+    nodes.push(modeRow);
+
+    // Readings from the extra entities, and their buttons (reboot, start, shutdown…)
+    const readings = h('div.device-readings');
+    const actions = h('div.device-actions');
+    nodes.push(readings, actions);
+    const note = h('div.sheet-note', icon(meta.icon, 20), '');
+    nodes.push(note);
+
+    const ROLE_LABEL = Object.fromEntries(meta.roles);
+    const BUTTON_ROLES = ['reboot', 'shutdown', 'start', 'cancel'];
+    let shownKey = '';
+
+    return {
+      nodes,
+      update() {
+        const d = s();
+        powerBtn.classList.toggle('on', Boolean(d.on || d.playing));
+        sub.replaceChildren(roomName.get(cfg.room), ' · ', h('b', deviceStatus(cfg, d)));
+        if (cfg.type === 'homepod') {
+          track.replaceChildren(
+            h('div.device-title', d.title || 'Nothing playing'),
+            h('div.device-artist', d.artist || stateLabel(d.state)));
+          playBtn.replaceChildren(icon(d.playing ? 'pause' : 'play', 22, 2.2));
+        }
+        // Rebuild the variable sections only when what they show actually changes.
+        const key = JSON.stringify([d.volume != null, d.mode, d.modes, d.values, d.remaining, d.status, d.state]);
+        if (key === shownKey) return;
+        shownKey = key;
+
+        volumeRow.replaceChildren();
+        volumeSlider = null;
+        if (d.volume != null) {
+          volumeSlider = createSlider({
+            min: 0, max: 100, value: Math.round(d.volume * 100), gradient: DIM_GRADIENT, detent: 5,
+            onInput: (v) => set({ action: 'volume', value: v / 100, volume: v / 100 }),
+          });
+          volumeRow.append(
+            h('button.round', { 'aria-label': 'Quieter', onclick: () => { haptic('tick'); const v = Math.max(0, (d.volume ?? 0) - 0.1); set({ action: 'volume', value: v, volume: v }); } }, icon('volume', 18)),
+            volumeSlider.el,
+            h('button.round', { 'aria-label': 'Louder', onclick: () => { haptic('tick'); const v = Math.min(1, (d.volume ?? 0) + 0.1); set({ action: 'volume', value: v, volume: v }); } }, icon('bright', 18)));
+        }
+
+        modeRow.replaceChildren();
+        if (d.modes?.length) {
+          for (const mode of d.modes) {
+            modeRow.append(h(`button.toggle-chip${d.mode === mode ? '.on' : ''}`, {
+              onclick: () => { haptic('light'); set({ action: 'select', value: mode, mode, ...(cfg.extra?.mode ? { role: 'mode' } : {}) }); },
+            }, stateLabel(mode)));
+          }
+        }
+
+        readings.replaceChildren();
+        const rows = [];
+        const left = remainingLabel(d.remaining, d.remainingUnit);
+        if (left) rows.push(['Remaining time', left]);
+        if (d.status) rows.push(['Status', stateLabel(d.status)]);
+        for (const [role, label] of meta.roles) {
+          if (BUTTON_ROLES.includes(role) || role === 'status' || role === 'remaining' || role === 'mode') continue;
+          const v = valueLabel(d.values?.[role]);
+          if (v) rows.push([label.replace(/ (rate|usage|sensor|select|button)$/, ''), v]);
+        }
+        for (const [label, v] of rows) {
+          readings.append(h('div.device-reading', h('span', label), h('b', v)));
+        }
+
+        actions.replaceChildren();
+        for (const role of BUTTON_ROLES) {
+          if (!cfg.extra?.[role]) continue;
+          actions.append(h('button.toggle-chip', {
+            onclick: () => { haptic('medium'); set({ action: 'press', role }); },
+          }, icon('power', 15), ROLE_LABEL[role].replace(' button', '')));
+        }
+
+        const linked = Boolean(cfg.link?.id);
+        note.lastChild.textContent = linked
+          ? `${meta.label} · linked to Home Assistant. Controls shown are the ones its entities support.`
+          : `${meta.label} · simulated. Link it to Home Assistant in the editor to control the real one.`;
+        note.hidden = rows.length > 2;
+      },
+    };
+  }
+
   /* ---------- tooltip ---------- */
 
   function hideTooltip() { tooltip.classList.remove('show'); }
@@ -517,6 +662,10 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
       const cfg = store.lightCfg.get(hit.id);
       const s = state.lights[hit.id];
       name = cfg.name; status = lightStatus(cfg, s); on = s.on; color = css(lightColor(s, tmp));
+    } else if (hit.kind === 'device') {
+      const cfg = store.deviceCfg.get(hit.id);
+      const s = state.devices[hit.id];
+      name = cfg.name; status = deviceStatus(cfg, s); on = Boolean(s.online && (s.on || s.playing)); color = DEVICE_TYPES[cfg.type].color;
     } else {
       const cfg = store.acCfg.get(hit.id);
       const s = state.acs[hit.id];

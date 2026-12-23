@@ -528,3 +528,15 @@ html.ios.mode-editor body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   .p-sheet, .p-modal, .editor.phone .canvas, .p-scrim { transition-duration: 1ms; }
 }
+.p-device { cursor: move; }
+.p-device rect { fill: #7dd3a8; stroke: #0a0e1a; stroke-width: 0.04; }
+.p-device.washer rect { fill: #5db2ff; }
+.p-device.homepod rect { fill: #ff9a3c; }
+.p-device.router rect { fill: #62e0cf; }
+.p-device.ricecooker rect { fill: #ffd84a; }
+.p-device.nas rect { fill: #9bd28a; }
+.p-device .p-device-ring { fill: none; stroke: rgba(10,14,26,0.55); stroke-width: 0.045; pointer-events: none; }
+.p-device .front { stroke: rgba(10,14,26,0.55); stroke-width: 0.04; pointer-events: none; }
+.p-device.linked rect { stroke: #6ee7a0; stroke-width: 0.06; }
+.p-device.sel rect { stroke: #fff; stroke-width: 0.08; }
+.p-device .hit { fill: transparent; stroke: none; }

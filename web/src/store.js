@@ -1,4 +1,5 @@
 import { post, call, isNative } from './bridge.js';
+import { defaultDevice } from './devices.js';
 
 const STORAGE_KEY = 'house-control:state:v1';
 
@@ -25,10 +26,12 @@ export function createStore(config) {
   const listeners = new Set();
   const lightCfg = new Map(config.lights.map((l) => [l.id, l]));
   const acCfg = new Map(config.acs.map((a) => [a.id, a]));
+  const deviceCfg = new Map((config.devices || []).map((d) => [d.id, d]));
 
-  const state = { lights: {}, acs: {}, scene: null };
+  const state = { lights: {}, acs: {}, devices: {}, scene: null };
   for (const l of config.lights) state.lights[l.id] = defaultLight(l);
   for (const a of config.acs) state.acs[a.id] = defaultAC(a, config.outdoorTemp);
+  for (const d of config.devices || []) state.devices[d.id] = defaultDevice(d);
   // What each real AC can do, as reported by the native side. A simulated AC can do everything.
   const features = {};
 
@@ -38,6 +41,7 @@ export function createStore(config) {
     if (saved && saved.home === config.name) {
       for (const [id, s] of Object.entries(saved.lights || {})) if (state.lights[id]) Object.assign(state.lights[id], s);
       for (const [id, s] of Object.entries(saved.acs || {})) if (state.acs[id]) Object.assign(state.acs[id], s);
+      for (const [id, s] of Object.entries(saved.devices || {})) if (state.devices[id]) Object.assign(state.devices[id], s);
       for (const [id, f] of Object.entries(saved.features || {})) if (state.acs[id]) features[id] = f;
       state.scene = saved.scene || null;
       restored = true;
@@ -61,19 +65,19 @@ export function createStore(config) {
       post('summary', summary());
       // The native shell passes this on to its other views of the same home (the panel
       // and the island each run their own store), which adopt it without re-sending.
-      if (!change.adopted) post('state', { lights: state.lights, acs: state.acs, scene: state.scene, source: change.source ?? store.source ?? null });
+      if (!change.adopted) post('state', { lights: state.lights, acs: state.acs, devices: state.devices, scene: state.scene, source: change.source ?? store.source ?? null });
     }
   }
 
   // One command per device is in flight at a time. Whatever changes meanwhile is merged
   // into a single follow-up, so dragging a slider costs a couple of requests (or infrared
   // key presses) instead of dozens. A change the device refuses is rolled back.
-  const COOL_DOWN = { light: 300, ac: 900 };
+  const COOL_DOWN = { light: 300, ac: 900, device: 300 };
   const outbox = new Map();
 
   function transmit(kind, id, patch) {
     if (!isNative) return Promise.resolve();
-    const current = kind === 'light' ? state.lights[id] : state.acs[id];
+    const current = kind === 'light' ? state.lights[id] : kind === 'ac' ? state.acs[id] : state.devices[id];
     const sent = call('command', { kind, id, patch, state: { ...current } });
     // Never let a lost reply block the device for good.
     return Promise.race([sent, new Promise((resolve) => setTimeout(resolve, 20000))]);
@@ -104,7 +108,7 @@ export function createStore(config) {
   }
 
   function rollback(kind, id, patch, before, entry, error) {
-    const current = kind === 'light' ? state.lights[id] : state.acs[id];
+    const current = kind === 'light' ? state.lights[id] : kind === 'ac' ? state.acs[id] : state.devices[id];
     let any = false;
     for (const key of error.detail?.failed || Object.keys(patch)) {
       if (!(key in patch)) continue;
@@ -161,6 +165,23 @@ export function createStore(config) {
     return true;
   }
 
+  // A generic appliance: `patch` is an action for the device ({ action, value, role })
+  // plus the optimistic state it implies ({ on, playing, volume, mode }).
+  function writeDevice(id, patch, { remote = false } = {}) {
+    const cur = state.devices[id];
+    if (!cur) return false;
+    if (remote) {
+      const before = JSON.stringify(cur);
+      Object.assign(cur, patch);
+      return JSON.stringify(cur) !== before;
+    }
+    const { action, value, role, ...optimistic } = patch;
+    const before = Object.fromEntries(Object.keys(optimistic).map((k) => [k, cur[k]]));
+    Object.assign(cur, optimistic);
+    if (action) dispatch('device', id, { action, ...(value !== undefined ? { value } : {}), ...(role ? { role } : {}) }, before);
+    return true;
+  }
+
   // The devices a scene switches on: named ones, or every one when "*" turns them on.
   function sceneTargets(scene, kind = 'lights') {
     const rules = scene[kind] || {};
@@ -186,6 +207,7 @@ export function createStore(config) {
     restored,
     lightCfg,
     acCfg,
+    deviceCfg,
     summary,
     /** Set by the UI: called with (device id, message) when a real device refuses a change. */
     onDeviceError: null,
@@ -212,6 +234,10 @@ export function createStore(config) {
 
     setAC(id, patch) {
       if (writeAC(id, patch)) emit({ type: 'ac', id });
+    },
+
+    setDevice(id, patch) {
+      if (writeDevice(id, patch)) emit({ type: 'device', id });
     },
 
     /** True while a scene is in force: an on/off scene while any lamp it turns on is lit. */
@@ -247,7 +273,7 @@ export function createStore(config) {
     },
 
     /** Reports the state again, for a view that has only just started. */
-    share() { post('state', { lights: state.lights, acs: state.acs, scene: state.scene }); },
+    share() { post('state', { lights: state.lights, acs: state.acs, devices: state.devices, scene: state.scene }); },
 
     // The state of another view of this home (see emit). Nothing goes to the devices:
     // the view where the change was made has already sent it.
@@ -255,6 +281,7 @@ export function createStore(config) {
       let any = false;
       for (const [id, s] of Object.entries(other.lights || {})) any = writeLight(id, s, { remote: true }) || any;
       for (const [id, s] of Object.entries(other.acs || {})) any = writeAC(id, s, { remote: true }) || any;
+      for (const [id, s] of Object.entries(other.devices || {})) any = writeDevice(id, s, { remote: true }) || any;
       const scene = other.scene ?? null;
       if (scene !== state.scene) { state.scene = scene; any = true; }
       if (any) emit({ type: 'bulk', remote: true, adopted: true, source: other.source || null });
@@ -265,6 +292,7 @@ export function createStore(config) {
       let any = false;
       for (const [id, patch] of Object.entries(update.lights || {})) any = writeLight(id, patch, { remote: true }) || any;
       for (const [id, patch] of Object.entries(update.acs || {})) any = writeAC(id, patch, { remote: true }) || any;
+      for (const [id, patch] of Object.entries(update.devices || {})) any = writeDevice(id, patch, { remote: true }) || any;
       for (const [id, f] of Object.entries(update.features || {})) {
         if (!state.acs[id] || JSON.stringify(features[id]) === JSON.stringify(f)) continue;
         features[id] = f;

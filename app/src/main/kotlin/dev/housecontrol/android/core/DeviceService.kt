@@ -43,7 +43,7 @@ interface DeviceService {
 }
 
 enum class DeviceKind(val raw: String) {
-    LIGHT("light"), AC("ac"), SENSOR("sensor");
+    LIGHT("light"), AC("ac"), SENSOR("sensor"), APPLIANCE("appliance");
 
     companion object {
         fun of(raw: String?) = entries.firstOrNull { it.raw == raw }
@@ -92,6 +92,8 @@ data class DeviceReading(
     var features: JSONObject? = null,
     /** A temperature sensor's reading in °C. */
     var temperature: Double? = null,
+    /** A generic appliance's state (washer, HomePod, router, rice cooker, NAS). */
+    var appliance: JSONObject? = null,
     var online: Boolean = true,
 )
 

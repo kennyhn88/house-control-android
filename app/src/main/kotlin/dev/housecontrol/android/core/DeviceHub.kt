@@ -45,6 +45,8 @@ class DeviceHub(
         val id: String,
         /** A temperature sensor for an AC's room reading, on any platform. */
         val sensor: Pair<String, String>?,
+        /** An appliance's extra entities by role ("remaining", "cpu", "reboot"…), same platform. */
+        val extras: Map<String, String> = emptyMap(),
     )
 
     private var serviceLinks: Map<String, Link> = emptyMap()
@@ -92,7 +94,7 @@ class DeviceHub(
         val others = HashMap<String, Link>()
         val sensors = HashMap<String, Pair<String, String>>()
         if (plan != null) {
-            for ((kind, key) in listOf("light" to "lights", "ac" to "acs")) {
+            for ((kind, key) in listOf("light" to "lights", "ac" to "acs", "appliance" to "devices")) {
                 for (device in plan.objects(key)) {
                     val id = device.string("id") ?: continue
                     val sensor = sensorLink(device.optJSONObject("sensor"))
@@ -101,7 +103,10 @@ class DeviceHub(
                     val target = link?.string("id")
                     val tuya = device.optJSONObject("tuya")
                     if (service != null && target != null) {
-                        others[id] = Link(DeviceKind.of(kind) ?: DeviceKind.LIGHT, service, target, sensor)
+                        val extras = device.optJSONObject("extra")?.let { extra ->
+                            extra.keyList().mapNotNull { role -> extra.string(role)?.let { role to it } }.toMap()
+                        } ?: emptyMap()
+                        others[id] = Link(DeviceKind.of(kind) ?: DeviceKind.LIGHT, service, target, sensor, extras)
                     } else if (cloud != null && tuya?.string("deviceId") != null) {
                         cloudLinks[id] = CloudLink(kind, tuya)
                         if (sensor != null) sensors[id] = sensor
@@ -134,7 +139,10 @@ class DeviceHub(
     private fun wantedIds(): Map<String, Set<String>> {
         val ids = HashMap<String, MutableSet<String>>()
         for (link in serviceLinks.values) {
-            if (link.id.isNotEmpty()) ids.getOrPut(link.service) { mutableSetOf() } += link.id
+            if (link.id.isNotEmpty()) {
+                ids.getOrPut(link.service) { mutableSetOf() } += link.id
+                ids.getOrPut(link.service) { mutableSetOf() } += link.extras.values
+            }
             link.sensor?.let { ids.getOrPut(it.first) { mutableSetOf() } += it.second }
         }
         for (sensor in tuyaSensors.values) ids.getOrPut(sensor.first) { mutableSetOf() } += sensor.second
@@ -186,10 +194,12 @@ class DeviceHub(
         }
         val patch = message.optJSONObject("patch") ?: JSONObject()
         val state = message.optJSONObject("state") ?: JSONObject()
-        chain("${link.service}:${link.id}") {
+        // An appliance command may address one of its extra entities (reboot, start…).
+        val target = patch.string("role")?.let { link.extras[it] } ?: link.id
+        chain("${link.service}:$target") {
             val what = patch.keyList().sorted().joinToString(" ") { "$it=${patch.opt(it)}" }
             try {
-                service.send(link.kind, link.id, patch, state)
+                service.send(link.kind, target, patch, state)
                 log.write("$appId [${service.title}] $what → ok")
                 reply(jsonOf("ok" to true))
             } catch (error: Exception) {
@@ -224,7 +234,7 @@ class DeviceHub(
         val fromServices = servicePart.await()
         if (fromTuya == null && fromServices == null) return@coroutineScope null
         val merged = JSONObject()
-        for (key in listOf("lights", "acs", "features")) {
+        for (key in listOf("lights", "acs", "features", "devices")) {
             val section = fromTuya?.optJSONObject(key)?.copy() ?: JSONObject()
             val more = fromServices?.optJSONObject(key) ?: JSONObject()
             for (id in more.keyList()) {
@@ -252,6 +262,7 @@ class DeviceHub(
         val lights = JSONObject()
         val acs = JSONObject()
         val features = JSONObject()
+        val devices = JSONObject()
         for ((id, link) in serviceLinks) {
             val reading = readings[link.service]?.get(link.id)
             if (link.kind == DeviceKind.LIGHT && reading?.online != false) reading?.light?.let { lights.put(id, it) }
@@ -261,11 +272,32 @@ class DeviceHub(
                 if (ac.length() > 0) acs.put(id, ac)
                 reading?.features?.let { features.put(id, it) }
             }
+            if (link.kind == DeviceKind.APPLIANCE) {
+                val device = reading?.appliance?.copy() ?: JSONObject()
+                if (reading?.online == false) device.put("online", false)
+                // Extra entities arrive by role; the panel picks the ones it knows.
+                val values = JSONObject()
+                for ((role, entity) in link.extras) {
+                    readings[link.service]?.get(entity)?.appliance?.let { values.put(role, it) }
+                }
+                if (values.length() > 0) device.put("values", values)
+                // The common roles are promoted so the panel need not dig for them.
+                values.optJSONObject("status")?.let { device.put("status", it.optString("state")) }
+                values.optJSONObject("remaining")?.let {
+                    device.put("remaining", it.opt("value") ?: it.optString("state"))
+                    it.string("unit")?.let { unit -> device.put("remainingUnit", unit) }
+                }
+                values.optJSONObject("mode")?.let {
+                    device.put("mode", it.optString("state"))
+                    it.optJSONArray("modes")?.let { modes -> device.put("modes", modes) }
+                }
+                if (device.length() > 0) devices.put(id, device)
+            }
         }
         for ((id, sensor) in tuyaSensors) {
             readings[sensor.first]?.get(sensor.second)?.temperature?.let { acs.put(id, jsonOf("roomTemp" to it)) }
         }
-        return jsonOf("lights" to lights, "acs" to acs, "features" to features)
+        return jsonOf("lights" to lights, "acs" to acs, "features" to features, "devices" to devices)
     }
 
     private suspend fun pollCloud(): JSONObject? {

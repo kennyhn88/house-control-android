@@ -8,6 +8,7 @@ import {
   HouseWifi, Smartphone, Radar, CircleCheck, CircleAlert, ChevronRight, Unlink, LoaderCircle, Router,
   List, Trash2, Scan, Redo2, Map as MapIcon, DoorClosed, Armchair,
   Layers, ChevronsUp, RotateCw, ZoomIn, ZoomOut, SquareSplitHorizontal, CopyPlus, AppWindow, SquareDashed,
+  WashingMachine, Speaker, CookingPot, HardDrive, Play, Pause, Volume2, SkipForward, SkipBack,
 } from 'lucide';
 
 const ICONS = {
@@ -26,6 +27,8 @@ const ICONS = {
   list: List, trash: Trash2, fit: Scan, redo: Redo2, map: MapIcon, opening: DoorClosed, furniture: Armchair,
   layers: Layers, stairs: ChevronsUp, rotateCw: RotateCw, zoomIn: ZoomIn, zoomOut: ZoomOut,
   split: SquareSplitHorizontal, duplicate: CopyPlus, window: AppWindow, room: SquareDashed,
+  washer: WashingMachine, speaker: Speaker, router: Router, ricecooker: CookingPot, nas: HardDrive,
+  play: Play, pause: Pause, volume: Volume2, nextTrack: SkipForward, prevTrack: SkipBack,
 };
 
 export function icon(name, size = 18, stroke = 1.8) {

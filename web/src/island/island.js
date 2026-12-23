@@ -171,6 +171,12 @@ export async function bootIsland(root) {
         if (!target) return;
         if (target.kind === 'light') store.toggleLight(target.id);
         else if (target.kind === 'ac') store.setAC(target.id, { on: !state.acs[target.id].on });
+        else if (target.kind === 'device') {
+          const d = state.devices[target.id];
+          const cfg = config.devices.find((x) => x.id === target.id);
+          if (cfg?.type === 'homepod') store.setDevice(target.id, { action: 'play_pause', playing: !d.playing, on: true });
+          else store.setDevice(target.id, { action: d.on ? 'off' : 'on', on: !d.on });
+        }
         else if (target.kind === 'room') {
           focused = focused === target.id ? null : target.id;
           world.focus(focused ? { kind: 'room', id: focused } : null);

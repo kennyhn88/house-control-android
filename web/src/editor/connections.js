@@ -5,6 +5,7 @@ import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { isNative, call } from '../bridge.js';
 import { SERVICES, linkOf } from '../config.js';
+import { DEVICE_TYPES } from '../devices.js';
 
 const ORDER = ['smartlife', 'homeassistant', 'hue', 'homekit'];
 const LOOK = {
@@ -13,7 +14,7 @@ const LOOK = {
   hue: { icon: 'bulb', tint: '#c38bff', blurb: 'A Hue Bridge on this network. No account needed' },
   homekit: { icon: 'home', tint: '#ffb340', blurb: 'HomeKit and Matter accessories, through your iPhone' },
 };
-const KIND_TITLES = { light: 'Lights and plugs', ac: 'Air conditioners', sensor: 'Temperature sensors' };
+const KIND_TITLES = { light: 'Lights and plugs', ac: 'Air conditioners', appliance: 'Appliances and media players', sensor: 'Temperature sensors' };
 
 export function createConnections({ rerender, toast, usedBy, onOpen }) {
   const boot = window.__HOUSE_BOOT__ || {};
@@ -106,9 +107,9 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
     if (state.errors[id]) return h('p.note.bad', state.errors[id]);
     const list = devicesOf(id);
     if (!state.devices) return null;
-    if (!list.length) return h('p.note', 'Connected, but no lamps, air conditioners or temperature sensors were found.');
+    if (!list.length) return h('p.note', 'Connected, but no lamps, air conditioners, appliances or temperature sensors were found.');
     const used = usedBy();
-    const groups = ['light', 'ac', 'sensor'].map((kind) => [kind, list.filter((d) => d.kind === kind)]).filter(([, l]) => l.length);
+    const groups = ['light', 'ac', 'appliance', 'sensor'].map((kind) => [kind, list.filter((d) => d.kind === kind)]).filter(([, l]) => l.length);
     return h('div.devices-list', groups.map(([kind, items]) => [
       h('h3', `${KIND_TITLES[kind]} · ${items.length}`),
       items.map((d) => h('div.device',
@@ -192,7 +193,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
           h('li', 'Under “Long-lived access tokens” press Create token, name it “House Control”, copy it here.')),
         button,
         ha.error ? h('p.note.bad', ha.error) : null,
-        h('p.note', 'The token stays on this Mac (and goes to the iPhones you paired, over their encrypted link). Lights, switches, climate devices and temperature sensors appear here.')),
+        h('p.note', 'The token stays on this Mac (and goes to the iPhones you paired, over their encrypted link). Lights, switches, climate devices, media players, sensors and buttons appear here.')),
     ];
   }
 
@@ -307,11 +308,12 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
   }
 
   function picker(kind, current, include = () => true) {
+    const kinds = Array.isArray(kind) ? kind : [kind];
     const select = h('select');
     select.append(h('option', { value: '' }, kind === 'sensor' ? 'None — estimated' : 'Not linked — simulated'));
     let found = false;
     for (const id of offered()) {
-      const list = devicesOf(id).filter((d) => d.kind === kind && include(d));
+      const list = devicesOf(id).filter((d) => kinds.includes(d.kind) && include(d));
       if (!list.length) continue;
       select.append(h('optgroup', { label: SERVICES[id].name }, list.map((d) => {
         const value = `${d.service}|${d.id}`;
@@ -339,7 +341,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
         h('button.btn.wide', { onclick: () => onOpen(null) }, icon('link', 14), 'Open Connections'));
     }
     if (!state.devices && !state.loading) setTimeout(() => load({ quiet: true }), 0);
-    const select = picker(kind, current);
+    const select = picker(kind === 'appliance' ? ['appliance', 'light'] : kind, current);
     select.addEventListener('change', () => {
       snapshot();
       const value = select.value;
@@ -394,12 +396,43 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
       h('p.note', 'A temperature sensor in the same room. Without one, the AC’s own reading is used, or the temperature is estimated.'));
   }
 
+  /**
+   * An appliance's supporting entities, one picker per role of its type (status,
+   * remaining time, CPU, reboot…). All optional: bind what the integration exposes.
+   * They live on the same platform as the primary link.
+   */
+  function extraSection(item, { snapshot, changed }) {
+    const roles = DEVICE_TYPES[item.type]?.roles || [];
+    if (!roles.length) return null;
+    const link = linkOf(item);
+    const nodes = roles.map(([role, label]) => {
+      const current = item.extra?.[role] && link ? `${link.service}|${item.extra[role]}` : '';
+      const select = picker(['appliance', 'light', 'sensor'], current,
+        (d) => !link || d.service === link.service);
+      select.addEventListener('change', () => {
+        snapshot();
+        item.extra ||= {};
+        const [service, id] = select.value ? select.value.split('|') : [];
+        if (id) {
+          item.extra[role] = id;
+          if (!link) item.link = { service, id };
+        } else delete item.extra[role];
+        if (!Object.keys(item.extra).length) delete item.extra;
+        changed();
+      });
+      return h('label.field', h('span', label), select);
+    });
+    return section('Extra entities', nodes,
+      h('p.note', 'Optional Home Assistant entities for status, readings and buttons. Leave unlinked what your integration does not provide.'));
+  }
+
   /** "id → plan item name" for every device the plan links, to mark them in the lists. */
   function usedMap(doc) {
     const out = new Map();
-    for (const d of [...doc.lights, ...doc.acs]) {
+    for (const d of [...doc.lights, ...doc.acs, ...(doc.devices || [])]) {
       const l = linkOf(d);
       if (l) out.set(`${l.service}|${l.id}`, d.name || d.id);
+      if (l) for (const [role, id] of Object.entries(d.extra || {})) out.set(`${l.service}|${id}`, `${d.name || d.id} · ${role}`);
       if (d.sensor?.id) out.set(`${d.sensor.service}|${d.sensor.id}`, `${d.name || d.id} · room`);
       if (d.tuya?.sensorId) out.set(`smartlife|${d.tuya.sensorId}`, `${d.name || d.id} · room`);
     }
@@ -407,7 +440,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
   }
 
   return {
-    state, load, refreshInfo, sidebarRow, overview, detail, tile, deviceSection, sensorSection, usedMap,
+    state, load, refreshInfo, sidebarRow, overview, detail, tile, deviceSection, sensorSection, extraSection, usedMap,
     connected, stopPairing,
     title: (id) => SERVICES[id]?.name,
     blurb: (id) => LOOK[id]?.blurb,

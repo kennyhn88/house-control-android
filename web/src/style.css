@@ -917,3 +917,18 @@ html.ios #app { padding: 0 var(--safe-right-preview, 0px) 0 var(--safe-left-prev
     animation-duration: 1ms !important; transition-duration: 1ms !important;
   }
 }
+
+/* Generic appliances (washer, HomePod, router, rice cooker, NAS) */
+.tile.device { cursor: pointer; }
+.tile.device.on .bubble { color: #06162c; }
+.device-track { margin-top: 18px; text-align: center; }
+.device-title { font-size: 20px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.device-artist { margin-top: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.device-transport { margin-top: 16px; display: flex; justify-content: center; align-items: center; gap: 18px; }
+.device-transport .device-play { width: 56px; height: 56px; }
+.device-readings { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.device-reading { padding: 12px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.device-reading span { font-size: 12px; color: var(--muted); }
+.device-reading b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.device-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.device-actions:empty, .device-readings:empty { display: none; }
