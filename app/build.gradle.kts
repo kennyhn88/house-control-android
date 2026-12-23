@@ -55,7 +55,7 @@ android {
         applicationId = "dev.kennyhousecontrol.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -79,6 +79,20 @@ android {
     }
 
     signingConfigs {
+        // Fixed debug signing so CI APKs can overlay-upgrade each other instead of
+        // each runner generating a random debug key. The keystore is committed as
+        // base64 text (debug.keystore.b64) because this repo is public and this is
+        // ONLY a debug key (password "android") — never use it for release builds.
+        getByName("debug") {
+            val decoded = layout.buildDirectory.file("debug.keystore").get().asFile
+            decoded.parentFile.mkdirs()
+            decoded.writeBytes(java.util.Base64.getMimeDecoder()
+                .decode(file("debug.keystore.b64").readText()))
+            storeFile = decoded
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (signing.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = rootProject.file(signing.getProperty("storeFile"))
