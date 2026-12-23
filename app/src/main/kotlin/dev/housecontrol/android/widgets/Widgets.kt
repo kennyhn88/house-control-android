@@ -45,6 +45,7 @@ import dev.housecontrol.android.MainActivity
 import dev.housecontrol.android.R
 import dev.housecontrol.android.core.HomeAction
 import dev.housecontrol.android.core.HomeSnapshot
+import dev.housecontrol.android.ui.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -114,7 +115,7 @@ fun statusLine(snapshot: HomeSnapshot): String {
         else -> "$on lights on"
     }
     val ac = snapshot.acsOn.firstOrNull()?.let { " · ${it.optDouble("target").roundToInt()}°" } ?: ""
-    return lights + ac
+    return tr(lights + ac)
 }
 
 @Composable
@@ -124,7 +125,7 @@ private fun Empty() {
         GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(16.dp).clickable(openApp(context)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("Open House Control once to show your home here.", style = TextStyle(color = muted, fontSize = 13.sp))
+        Text(tr("Open House Control once to show your home here."), style = TextStyle(color = muted, fontSize = 13.sp))
     }
 }
 
@@ -141,7 +142,7 @@ private fun SceneChip(scene: JSONObject, current: Boolean, modifier: GlanceModif
             GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(if (current) warm else text))
         if (showName) {
             Spacer(GlanceModifier.width(7.dp))
-            Text(scene.optString("name"), maxLines = 1, style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            Text(tr(scene.optString("name")), maxLines = 1, style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium))
         }
     }
 }
@@ -169,11 +170,11 @@ class HomeWidget : GlanceAppWidget() {
             Row(GlanceModifier.fillMaxWidth().clickable(openApp(context)), verticalAlignment = Alignment.CenterVertically) {
                 Image(ImageProvider(R.drawable.lucide_house), null, GlanceModifier.size(15.dp), colorFilter = ColorFilter.tint(warm))
                 Spacer(GlanceModifier.width(6.dp))
-                Text(snapshot.name, maxLines = 1, style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                Text(tr(snapshot.name), maxLines = 1, style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.defaultWeight())
                 Text(statusLine(snapshot), maxLines = 1, style = TextStyle(color = muted, fontSize = 12.sp))
             }
-            Image(ImageProvider(bitmap), "Floor plan of ${snapshot.name}",
+            Image(ImageProvider(bitmap), tr("Floor plan of ${snapshot.name}"),
                 GlanceModifier.fillMaxWidth().defaultWeight().padding(vertical = 4.dp).clickable(openApp(context)))
             if (sceneRow && snapshot.scenes.isNotEmpty()) {
                 val fit = max(1, ((size.width.value - 24) / 96).toInt())
@@ -248,7 +249,7 @@ class LightsWidget : GlanceAppWidget() {
         Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(10.dp)) {
             Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text("Lights", style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    Text(tr("Lights"), style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                     Text(statusLine(snapshot), maxLines = 1, style = TextStyle(color = muted, fontSize = 12.sp))
                 }
                 Row(
@@ -258,7 +259,7 @@ class LightsWidget : GlanceAppWidget() {
                 ) {
                     Image(ImageProvider(R.drawable.lucide_power), null, GlanceModifier.size(14.dp), colorFilter = ColorFilter.tint(if (anyOn) warm else text))
                     Spacer(GlanceModifier.width(6.dp))
-                    Text(if (anyOn) "All off" else "All on", style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                    Text(tr(if (anyOn) "All off" else "All on"), style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
                 }
             }
             // As many lamps as fit; a plain column redraws reliably, unlike a collection.
@@ -276,11 +277,11 @@ class LightsWidget : GlanceAppWidget() {
                             colorFilter = ColorFilter.tint(if (on) warm else muted))
                         Spacer(GlanceModifier.width(10.dp))
                         Column(GlanceModifier.defaultWeight()) {
-                            Text(light.optString("name"), maxLines = 1, style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                            Text(rooms[light.optString("room")] ?: "", maxLines = 1, style = TextStyle(color = muted, fontSize = 11.sp))
+                            Text(tr(light.optString("name")), maxLines = 1, style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                            Text(tr(rooms[light.optString("room")] ?: ""), maxLines = 1, style = TextStyle(color = muted, fontSize = 11.sp))
                         }
-                        Text(if (!on) "Off" else if ("brightness" in light.optJSONArray("capabilities").toString())
-                            "${(light.optDouble("brightness", 1.0) * 100).roundToInt()}%" else "On",
+                        Text(tr(if (!on) "Off" else if ("brightness" in light.optJSONArray("capabilities").toString())
+                            "${(light.optDouble("brightness", 1.0) * 100).roundToInt()}%" else "On"),
                             style = TextStyle(color = if (on) warm else muted, fontSize = 12.sp))
                     }
                     Spacer(GlanceModifier.height(5.dp))

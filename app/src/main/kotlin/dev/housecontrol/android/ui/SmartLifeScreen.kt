@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,7 +161,7 @@ fun SmartLifeScreen(model: AppModel, back: () -> Unit, done: () -> Unit) {
                 }
                 val bitmap = remember(ticket.second) { QrCode.bitmap(ticket.second, 12).asImageBitmap() }
                 Box(Modifier.size(250.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp)) {
-                    Image(bitmap, "Smart Life sign-in code", Modifier.fillMaxWidth(), filterQuality = FilterQuality.None)
+                    Image(bitmap, tr("Smart Life sign-in code"), Modifier.fillMaxWidth(), filterQuality = FilterQuality.None)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), color = Palette.muted, strokeWidth = 2.dp)
@@ -253,5 +252,5 @@ private fun share(context: Context, content: String) {
     file.writeBytes(QrCode.png(content, 16))
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, "Smart Life sign-in code"))
+    context.startActivity(Intent.createChooser(send, tr("Smart Life sign-in code")))
 }

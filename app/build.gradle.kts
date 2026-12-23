@@ -52,10 +52,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.housecontrol.android"
+        applicationId = "dev.kennyhousecontrol.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,7 +72,7 @@ android {
         }
         create("play") {
             dimension = "store"
-            applicationId = "com.oxprobabillity.housecontrol"
+            applicationId = "com.oxprobabillity.kennyhousecontrol"
             buildConfigField("boolean", "SMART_LIFE", "true")
             buildConfigField("boolean", "PLAY_STORE", "true")
         }

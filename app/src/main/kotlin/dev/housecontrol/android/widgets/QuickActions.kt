@@ -17,6 +17,7 @@ import dev.housecontrol.android.MainActivity
 import dev.housecontrol.android.R
 import dev.housecontrol.android.core.HomeAction
 import dev.housecontrol.android.core.HomeSnapshot
+import dev.housecontrol.android.ui.tr
 
 /**
  * The menu of the app's icon (press and hold it on the home screen): scenes, lamps and
@@ -35,14 +36,14 @@ class QuickActions(private val context: Context) {
     fun update(snapshot: HomeSnapshot) {
         val next = mutableListOf<Option>()
         for (scene in snapshot.scenes) {
-            next += Option("scene:${scene.optString("id")}", scene.optString("name"), sceneIcon(scene.optString("icon")),
+            next += Option("scene:${scene.optString("id")}", tr(scene.optString("name")), sceneIcon(scene.optString("icon")),
                 HomeAction(HomeAction.SCENE, scene.optString("id")))
         }
         if (snapshot.lights.isNotEmpty()) {
-            next += Option("allLights:off", "All lights off", R.drawable.lucide_power, HomeAction(HomeAction.ALL_LIGHTS, on = false))
+            next += Option("allLights:off", tr("All lights off"), R.drawable.lucide_power, HomeAction(HomeAction.ALL_LIGHTS, on = false))
         }
         for (light in snapshot.lights) {
-            next += Option("light:${light.optString("id")}", light.optString("name"), lampIcon(light.optString("type")),
+            next += Option("light:${light.optString("id")}", tr(light.optString("name")), lampIcon(light.optString("type")),
                 HomeAction(HomeAction.LIGHT, light.optString("id")))
         }
         options = next

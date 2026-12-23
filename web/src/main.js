@@ -7,6 +7,12 @@ import { h, openMenu } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { isNative, isPhone, isAndroid, post, incoming, haptic } from './bridge.js';
 import { publishWidgets, runWidgetAction } from './widgets.js';
+import { installI18n } from './i18n.js';
+
+// zh-CN DOM translator (no-op for other languages). Installed before any view
+// builds its DOM; the editor / island / agent console are dynamically imported
+// below into this same document, so this one install covers every mode.
+installI18n();
 
 const DEMO_PLANS = [
   { id: 'home', name: 'Demo · Apartment' },

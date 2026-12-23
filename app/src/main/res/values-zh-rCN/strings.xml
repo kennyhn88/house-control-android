@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">智能家居</string>
+    <string name="widget_home">家</string>
+    <string name="widget_home_description">俯瞰你的家，灯光亮起，附带场景</string>
+    <string name="widget_scenes">场景</string>
+    <string name="widget_scenes_description">一点即可设置所有灯光和空调</string>
+    <string name="widget_lights">灯光</string>
+    <string name="widget_lights_description">每一盏灯，点按开关</string>
+    <string name="tile_lights">全部灯光</string>
+    <string name="shortcut_settings">设置</string>
+    <string name="shortcut_editor">编辑户型图</string>
+</resources>

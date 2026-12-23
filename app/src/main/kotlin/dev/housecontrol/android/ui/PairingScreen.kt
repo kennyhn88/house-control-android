@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +71,7 @@ fun PairingScreen(model: AppModel, back: () -> Unit) {
                 }
             }
             PrimaryButton("Scan the code", icon = R.drawable.lucide_scan_qr_code) {
-                scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Point at the code on the computer")
+                scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt(tr("Point at the code on the computer"))
                     .setBeepEnabled(false).setOrientationLocked(false))
             }
             SecondaryButton("Paste pairing link", icon = R.drawable.lucide_clipboard_paste) {
