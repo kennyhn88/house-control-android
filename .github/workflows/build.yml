@@ -24,10 +24,10 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --console=plain
+        run: ./gradlew testGithubDebugUnitTest --console=plain
       - name: Debug APK
-        run: ./gradlew assembleDebug --console=plain
+        run: ./gradlew assembleGithubDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: house-control-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: kenny-house-control-debug
+          path: app/build/outputs/apk/github/debug/*.apk
