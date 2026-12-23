@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -50,7 +51,7 @@ val signing = Properties().apply {
 // Fixed debug keystore, decoded from the committed base64 text (see signingConfigs below).
 val fixedDebugKeystore = rootProject.file(".signing/debug.keystore")
 fixedDebugKeystore.parentFile.mkdirs()
-fixedDebugKeystore.writeBytes(java.util.Base64.getMimeDecoder()
+fixedDebugKeystore.writeBytes(Base64.getMimeDecoder()
     .decode(file("debug.keystore.b64").readText()))
 
 android {
