@@ -375,7 +375,15 @@ export async function bootEditor(root) {
     const v = box();
     plan.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   }
-  new ResizeObserver(() => applyView()).observe(plan);
+  // The sheet coming up (or the keyboard) changes the plan's box: redraw so the
+  // screen-pixel-sized handles are recomputed for the new scale, not left huge.
+  let planResizeQueued = false;
+  new ResizeObserver(() => {
+    applyView();
+    if (planResizeQueued || !plan.childElementCount) return;
+    planResizeQueued = true;
+    requestAnimationFrame(() => { planResizeQueued = false; renderPlan(); });
+  }).observe(plan);
 
   // Zooms by `factor` (above 1 is closer) keeping the plan point under (cx, cy) where it is.
   function zoomAt(factor, cx, cy) {
@@ -397,7 +405,16 @@ export async function bootEditor(root) {
   function reveal() { view = null; applyView(); }
 
   // How many metres a few screen pixels are: snapping reaches as far.
-  const pixels = (px) => px / (plan.getScreenCTM()?.a || 60);
+  // Scale from the viewBox actually in force (box width over the element's CSS
+  // width), not getScreenCTM(): right after applyView() sets a new viewBox the
+  // CTM can still describe the old one in a WebView, which blew the selected
+  // room's resize handles up into huge blue circles after editing its size.
+  const pixels = (px) => {
+    const rect = plan.getBoundingClientRect();
+    const w = box().w;
+    const scale = rect.width && w ? rect.width / w : plan.getScreenCTM()?.a;
+    return px / (scale || 60);
+  };
 
   function zoomBar() {
     return h('div.zoom',
@@ -824,8 +841,8 @@ export async function bootEditor(root) {
     });
 
     // Handles of what is selected, sized in screen pixels so they stay easy to grab at any zoom.
-    const r = pixels(big ? 9 : 5.5);
-    const reach = pixels(big ? 22 : 9);
+    const r = Math.min(pixels(big ? 9 : 5.5), 0.22);
+    const reach = Math.min(pixels(big ? 22 : 9), 0.55);
     const room = sel.kind === 'room' && doc.rooms[sel.index];
     if (room && here('room', room)) {
       const [x, z, w, d] = room.rect;
