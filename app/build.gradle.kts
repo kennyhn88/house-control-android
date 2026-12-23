@@ -89,6 +89,7 @@ android {
             decoded.writeBytes(java.util.Base64.getMimeDecoder()
                 .decode(file("debug.keystore.b64").readText()))
             storeFile = decoded
+            storeType = "PKCS12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
