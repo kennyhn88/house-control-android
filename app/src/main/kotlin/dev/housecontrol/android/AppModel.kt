@@ -379,6 +379,15 @@ class AppModel(private val context: Context) {
         fileRequest = FileRequest.Import
     }
 
+    private var importFromWelcome = false
+
+    /** Welcome screen → Import: pick a plan JSON instead of creating a new home. */
+    fun requestImportFromWelcome() {
+        editorPending = null
+        importFromWelcome = true
+        fileRequest = FileRequest.Import
+    }
+
     /** Settings → Export file: saves the user's own plan (floor plan and device links, no credentials) as JSON. */
     fun requestExport() {
         val plan = plans.customPlan() ?: return
@@ -393,7 +402,16 @@ class AppModel(private val context: Context) {
         val editor = editorWeb
         editorPending = null
         if (message == null || editor == null) {
-            if (data != null) importPlan(data)
+            val fromWelcome = importFromWelcome
+            importFromWelcome = false
+            if (data != null) {
+                importPlan(data)
+                if (fromWelcome) {
+                    prefs.edit().putBoolean("welcomed", true).apply()
+                    showWelcome = false
+                    showNewHome = false
+                }
+            }
             return
         }
         if (data == null) { editor.reply(message, jsonOf("cancelled" to true)); return }

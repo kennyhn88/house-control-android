@@ -74,6 +74,8 @@ fun WelcomeScreen(model: AppModel) {
         PrimaryButton("Set up my home", icon = R.drawable.lucide_house) { model.finishWelcome(AppModel.WelcomeChoice.SetUpHere) }
         Spacer(Modifier.size(10.dp))
         SecondaryButton("Pair with Mac or PC", icon = R.drawable.lucide_laptop) { model.finishWelcome(AppModel.WelcomeChoice.Pair) }
+        Spacer(Modifier.size(10.dp))
+        SecondaryButton("Import a floor plan file", icon = R.drawable.lucide_download) { model.requestImportFromWelcome() }
         Spacer(Modifier.size(4.dp))
         TextLink("Explore the demo home", color = Palette.muted) { model.finishWelcome(AppModel.WelcomeChoice.Demo) }
     }
@@ -134,6 +136,8 @@ fun NewHomeScreen(model: AppModel, close: () -> Unit) {
                     else "This phone keeps one home of your own, and ${model.macName} gets the new one too.", "Replace") { create() }
             } else create()
         }
+        Spacer(Modifier.size(10.dp))
+        SecondaryButton("Import a floor plan file", icon = R.drawable.lucide_download) { model.requestImportFromWelcome() }
     }
     confirm?.let { ConfirmDialog(it) { confirm = null } }
 }

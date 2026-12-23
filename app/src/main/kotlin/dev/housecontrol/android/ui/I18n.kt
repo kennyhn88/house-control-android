@@ -201,6 +201,7 @@ private val dictionary: Map<String, String> = mapOf(
         "Home Assistant 和 Philips Hue。在连接其中一个之前，一切都是模拟的。",
     "Set up my home" to "设置我的家",
     "Pair with Mac or PC" to "与 Mac 或 PC 配对",
+    "Import a floor plan file" to "导入户型文件",
     "Explore the demo home" to "浏览演示之家",
     "New home" to "新建家",
     "What do you call it?" to "你想叫它什么？",
