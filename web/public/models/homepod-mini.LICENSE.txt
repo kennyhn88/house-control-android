@@ -1,0 +1,7 @@
+HomePod mini 3D model (homepod-mini.glb)
+
+Simplified with scripts/compress-homepod.py from a GLB supplied by the user
+("Apple homepod mini.zip", no license file included). The original author
+and license are unknown, so this model is kept for local/personal use;
+do not redistribute it as part of a public release without confirming
+the original license first.

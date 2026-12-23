@@ -5,6 +5,9 @@ build/
 local.properties
 web/node_modules/
 web/dist/
+# Appliance models live in the repo as base64 text (*.glb.b64) and are
+# decoded to .glb at build time by web/scripts/decode-models.mjs.
+web/public/models/*.glb
 *.apk
 *.aab
 *.idsig

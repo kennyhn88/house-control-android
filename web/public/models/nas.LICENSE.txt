@@ -1,0 +1,8 @@
+NAS 3D model (nas.glb)
+
+"NAS Storage Device" by karakocyunus, licensed CC-BY-4.0
+(https://creativecommons.org/licenses/by/4.0/).
+Source: https://sketchfab.com/3d-models/nas-storage-device-ade9536b36bf405e9fb91494d5dc506a
+
+Simplified and rescaled with scripts/compress-nas.py. Attribution to the
+original author must be kept when redistributing.

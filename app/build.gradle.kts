@@ -62,7 +62,7 @@ android {
         applicationId = "dev.kennyhousecontrol.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
+        versionCode = 14
         versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

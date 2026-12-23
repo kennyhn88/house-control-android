@@ -2,9 +2,25 @@
 // Each stands on the floor at its plan position, front facing +z at rot 0, with an
 // LED (and a spinning drum / pulsing glow) that follows the reported state.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { box, cyl, mat, at, shadows } from './kit.js';
 import { DEVICE_TYPES } from '../devices.js';
 import { supportHeightAt } from './furniture.js';
+
+// The HomePod and NAS use real models (web/public/models/*.glb, simplified
+// from user-supplied GLBs by scripts/compress-homepod.py / compress-nas.py).
+// Both are already real size with base at y = 0 — HomePod 9.8 cm across,
+// 8.4 cm high; NAS 16.6 cm wide, 16.6 cm high, 22.3 cm deep — so they drop
+// onto the support surface unscaled. Loaded once and cloned per unit; the
+// procedural models below stay as the fallback.
+const MODEL_FILES = { homepod: './models/homepod-mini.glb', nas: './models/nas.glb' };
+const modelCache = {};
+function loadModelFile(type) {
+  modelCache[type] ??= new GLTFLoader().loadAsync(MODEL_FILES[type])
+    .then((gltf) => gltf.scene)
+    .catch(() => null);
+  return modelCache[type];
+}
 
 export class DeviceUnit {
   constructor(cfg, furniture = []) {
@@ -24,12 +40,14 @@ export class DeviceUnit {
     this.hover = 0;
 
     const body = new THREE.Group();
+    this.body = body;
     this.build(body);
     shadows(body);
     this.group.add(body);
+    if (MODEL_FILES[cfg.type]) this.loadModel();
 
     const [w, d] = DEVICE_TYPES[cfg.type].size;
-    const h = { washer: 0.9, homepod: 0.22, router: 0.28, ricecooker: 0.26, nas: 0.36 }[cfg.type] || 0.5;
+    const h = { washer: 0.9, homepod: 0.12, router: 0.28, ricecooker: 0.26, nas: 0.19 }[cfg.type] || 0.5;
     this.hit = new THREE.Mesh(
       new THREE.BoxGeometry(Math.max(w, 0.45), h, Math.max(d, 0.45)),
       new THREE.MeshBasicMaterial({ visible: false }),
@@ -71,13 +89,15 @@ export class DeviceUnit {
         break;
       }
       case 'homepod': {
+        // Procedural fallback at real size, shown until (or unless) the GLB loads.
         const fabric = mat('#3a3f47', { rough: 0.95 });
-        body.add(at(cyl(0.085, 0.095, 0.17, fabric, 36), 0, 0, 0));
-        const top = cyl(0.07, 0.085, 0.02, mat('#15181d', { rough: 0.3 }), 36);
-        body.add(at(top, 0, 0.17, 0));
-        this.glow = new THREE.Mesh(new THREE.CircleGeometry(0.045, 32), this.led);
+        body.add(at(cyl(0.042, 0.049, 0.072, fabric, 36), 0, 0, 0));
+        const top = cyl(0.036, 0.042, 0.012, mat('#15181d', { rough: 0.3 }), 36);
+        body.add(at(top, 0, 0.072, 0));
+        this.glow = new THREE.Mesh(new THREE.CircleGeometry(0.028, 32), this.led);
         this.glow.rotation.x = -Math.PI / 2;
-        this.glow.position.set(0, 0.192, 0);
+        this.glow.position.set(0, 0.0855, 0);
+        this.glow.userData.keep = true;
         body.add(this.glow);
         break;
       }
@@ -105,16 +125,30 @@ export class DeviceUnit {
         break;
       }
       case 'nas': {
-        body.add(at(box(0.22, 0.32, 0.3, dark, { r: 0.02 }), 0, 0, 0));
+        // Procedural fallback at real size, shown until (or unless) the GLB loads.
+        body.add(at(box(0.166, 0.166, 0.223, dark, { r: 0.012 }), 0, 0, 0));
         for (let i = 0; i < 4; i++) {
-          body.add(at(box(0.16, 0.055, 0.012, mat('#2e333c', { rough: 0.45 }), { r: 0.005 }), -0.01, 0.05 + i * 0.068, 0.152));
+          body.add(at(box(0.03, 0.125, 0.01, mat('#2e333c', { rough: 0.45 }), { r: 0.004 }),
+            -0.055 + i * 0.034, 0.02, 0.112));
         }
-        for (let i = 0; i < 4; i++) body.add(led(0.085, 0.077 + i * 0.068, 0.158, 0.018));
+        for (let i = 0; i < 4; i++) body.add(led(0.072, 0.115 - i * 0.018, 0.114, 0.01));
         break;
       }
       default:
         body.add(at(box(0.3, 0.3, 0.3, grey, { r: 0.02 }), 0, 0, 0));
     }
+  }
+
+  loadModel() {
+    loadModelFile(this.cfg.type).then((scene) => {
+      if (!scene) return; // keep the procedural fallback
+      const model = shadows(scene.clone(true));
+      for (const child of [...this.body.children]) {
+        if (!child.userData.keep) this.body.remove(child);
+      }
+      this.body.add(model);
+      this.dirty = true; // ask the render loop for one more frame
+    });
   }
 
   apply(state) {
@@ -132,7 +166,8 @@ export class DeviceUnit {
   }
 
   update(dt) {
-    let active = false;
+    let active = Boolean(this.dirty);
+    this.dirty = false;
     if (this.drum && this.spinning) { this.drum.rotation.z -= dt * 2.4; active = true; }
     if (this.glow && this.state?.playing) {
       this.led.emissiveIntensity = 1.2 + Math.sin(performance.now() / 420) * 0.7;
